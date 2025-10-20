@@ -31,12 +31,13 @@ POLITE_DELAY_S = 2
 
 _DRIVER: Optional[webdriver.Firefox] = None
 
+
 def get_driver() -> webdriver.Firefox:
     global _DRIVER
     if _DRIVER is not None:
         return _DRIVER
 
-    logger.info("Initializing Selenium Firefox driver using system geckodriver...")
+    logger.info("Initializing Selenium Firefox driver using explicit path...")
     opts = FirefoxOptions()
     opts.add_argument("--headless")
     opts.set_preference("general.useragent.override", HEADERS['User-Agent'])
@@ -44,16 +45,19 @@ def get_driver() -> webdriver.Firefox:
     opts.page_load_strategy = 'eager'
 
     try:
-        # --- THE FIX ---
-        # We create a Service() object with no arguments.
-        # This tells Selenium to automatically find "geckodriver" in the system PATH
-        # instead of using webdriver-manager.
-        svc = FirefoxService()
+        # --- THE FINAL FIX ---
+        # We explicitly tell the Service object the exact location of the driver.
+        # This bypasses all automatic discovery.
+        GECKODRIVER_PATH = "/usr/local/bin/geckodriver"
+        svc = FirefoxService(executable_path=GECKODRIVER_PATH)
+
         _DRIVER = webdriver.Firefox(service=svc, options=opts)
         logger.info("Firefox driver initialized successfully.")
     except Exception as e:
         logger.critical("Failed to initialize Firefox driver: %s", e)
-        logger.critical("Ensure 'firefox-esr' and its 'geckodriver' are installed via apt.")
+        # Add a helpful new error message
+        logger.critical(
+            "Check if geckodriver is executable and if all its dependencies are met (`ldd /usr/local/bin/geckodriver`).")
         raise
 
     _DRIVER.set_page_load_timeout(PAGE_LOAD_TIMEOUT)
