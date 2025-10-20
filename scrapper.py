@@ -15,7 +15,8 @@ from selenium.webdriver.firefox.service import Service as FirefoxService
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.wait import WebDriverWait
-from webdriver_manager.firefox import GeckoDriverManager
+# --- webdriver-manager is REMOVED ---
+# from webdriver_manager.firefox import GeckoDriverManager
 
 from config import HEADERS
 
@@ -24,7 +25,7 @@ logger = logging.getLogger(__name__)
 # --- Configuration ---
 MAX_RETRIES = 3
 BACKOFF_FACTOR = 1.5
-PAGE_LOAD_TIMEOUT = 60  # Increased for slow connections/pages
+PAGE_LOAD_TIMEOUT = 60
 WAIT_TIMEOUT = 20
 POLITE_DELAY_S = 2
 
@@ -35,20 +36,24 @@ def get_driver() -> webdriver.Firefox:
     if _DRIVER is not None:
         return _DRIVER
 
-    logger.info("Initializing Selenium Firefox driver...")
+    logger.info("Initializing Selenium Firefox driver using system geckodriver...")
     opts = FirefoxOptions()
     opts.add_argument("--headless")
     opts.set_preference("general.useragent.override", HEADERS['User-Agent'])
-    opts.set_preference("permissions.default.image", 2)  # Disable images for speed
-    opts.page_load_strategy = 'eager'  # Faster page load strategy
+    opts.set_preference("permissions.default.image", 2)
+    opts.page_load_strategy = 'eager'
 
     try:
-        svc = FirefoxService(GeckoDriverManager().install())
+        # --- THE FIX ---
+        # We create a Service() object with no arguments.
+        # This tells Selenium to automatically find "geckodriver" in the system PATH
+        # instead of using webdriver-manager.
+        svc = FirefoxService()
         _DRIVER = webdriver.Firefox(service=svc, options=opts)
         logger.info("Firefox driver initialized successfully.")
     except Exception as e:
         logger.critical("Failed to initialize Firefox driver: %s", e)
-        logger.critical("Please ensure Firefox is installed. On Debian/Ubuntu: 'sudo apt install firefox-esr'.")
+        logger.critical("Ensure 'firefox-esr' and its 'geckodriver' are installed via apt.")
         raise
 
     _DRIVER.set_page_load_timeout(PAGE_LOAD_TIMEOUT)
@@ -62,7 +67,7 @@ def close_driver():
         _DRIVER.quit()
         _DRIVER = None
 
-# --- The rest of the file is browser-agnostic and remains the same. ---
+# --- The rest of the file is unchanged ---
 
 def _extract_price(soup: BeautifulSoup) -> Optional[float]:
     selectors = ["span.pdp-price", ".pdp-price span", "div.pdp-product-price span", "[data-testid='pdp-price']"]
@@ -109,6 +114,6 @@ def scrape_all_products(products_to_track: List[Dict]) -> List[Dict]:
             results.append({"name": title, "url": url, "price": price})
             logger.info("✓ Success: '%s' is Rs %.2f", title, price)
         else:
-            logger.error("✗ Failed to scrape '%s'", name)
+            logger.error("✗ Failed to scrape '%s'", name.encode('utf-8', 'ignore').decode('utf-8'))
         if i < total - 1: time.sleep(POLITE_DELAY_S)
     return results
