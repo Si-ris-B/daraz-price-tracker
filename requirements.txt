@@ -1,0 +1,11 @@
+# Core libraries
+schedule==1.2.2
+selenium==4.37.0
+webdriver-manager==4.0.2
+lxml==6.0.0
+beautifulsoup4==4.13.3
+
+# Reporting
+pandas==2.3.3
+matplotlib==3.10.7
+seaborn==0.13.2
