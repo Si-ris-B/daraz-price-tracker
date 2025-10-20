@@ -19,6 +19,9 @@ from database import init_database, update_product_price, get_all_products_with_
 from reporting import generate_reports
 from scrapper import scrape_all_products, close_driver
 
+from notifications import send_notification
+from database import get_price_stats_for_url
+
 # --- Setup Logging ---
 logging.config.dictConfig(LOGGING_CONFIG)
 logger = logging.getLogger(__name__)
@@ -37,13 +40,14 @@ def load_products_from_file() -> List[Dict]:
         return []
 
 
+# Replace the ENTIRE run_scrape_job function with this one
 def run_scrape_job():
     """
     Executes a single, full scraping run:
     1. Loads products from file.
     2. Scrapes each product.
     3. Updates the database.
-    4. Notifies about price drops.
+    4. Sends notifications about price changes.
     """
     logger.info("Starting scheduled scrape job...")
     products_to_track = load_products_from_file()
@@ -59,23 +63,34 @@ def run_scrape_job():
             return
 
         for item in scraped_results:
-            previous_price = update_product_price(item['name'], item['url'], item['price'])
-            # --- Notification Logic ---
-            if previous_price and item['price'] < previous_price:
-                logger.info(
-                    "PRICE DROP! '%s' dropped from Rs. %.2f to Rs. %.2f",
-                    item['name'], previous_price, item['price']
-                )
-                # (Add your notification call here, e.g., send_email(...))
+            new_price = item['price']
+            previous_price = update_product_price(item['name'], item['url'], new_price)
+
+            # --- NOTIFICATION LOGIC ---
+            if previous_price and new_price != previous_price:
+                percent_change = ((new_price - previous_price) / previous_price) * 100
+
+                # Check for all-time low price
+                stats = get_price_stats_for_url(item['url'])
+                is_all_time_low = stats and new_price <= stats['min']
+
+                notification_details = {
+                    'name': item['name'],
+                    'url': item['url'],
+                    'old_price': previous_price,
+                    'new_price': new_price,
+                    'percent_change': percent_change,
+                    'is_price_drop': new_price < previous_price,
+                    'is_all_time_low': is_all_time_low,
+                }
+                send_notification(notification_details)
 
         logger.info("Scrape job finished successfully.")
 
     except Exception as e:
         logger.critical("An unhandled error occurred during the scrape job: %s", e, exc_info=True)
     finally:
-        # Close driver after each job to free up resources, important for long-running schedulers.
         close_driver()
-
 
 def main():
     """Parses command-line arguments and executes the requested action."""

@@ -68,3 +68,25 @@ LOGGING_CONFIG = {
         },
     },
 }
+
+# --- Notification Settings ---
+NOTIFICATIONS_ENABLED = True  # Set to False to disable all notifications
+
+EMAIL_CONFIG = {
+    'enabled': False,  # Set to False to disable email notifications
+    'smtp_server': "smtp.gmail.com",
+    'smtp_port': 465,  # For SSL
+    'smtp_user': "your_email@gmail.com",
+    # IMPORTANT: Use a Google App Password, not your regular password!
+    # See: https://support.google.com/accounts/answer/185833
+    'smtp_password': "your_google_app_password",
+    'sender_email': "your_email@gmail.com",
+    'receiver_email': "email_to_receive_alerts@example.com",
+}
+
+NTFY_CONFIG = {
+    'enabled': True,  # Set to False to disable ntfy push notifications
+    # Choose a unique, hard-to-guess topic name
+    # Subscribe to this topic in the ntfy app on your phone
+    'topic': "daraz_price_alerts_a1b2c3d4e5",
+}

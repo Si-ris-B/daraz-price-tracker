@@ -4,6 +4,8 @@ selenium==4.37.0
 webdriver-manager==4.0.2
 lxml==6.0.0
 beautifulsoup4==4.13.3
+requests
+
 
 # Reporting
 pandas==2.3.3

@@ -97,3 +97,23 @@ def get_all_products_with_history() -> List[dict]:
     except sqlite3.Error as e:
         logger.error("Failed to fetch products with history: %s", e)
         return []
+
+
+def get_price_stats_for_url(url: str) -> Optional[dict]:
+    """Get the min and max price for a specific product URL."""
+    try:
+        with sqlite3.connect(DATABASE_PATH) as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT MIN(ph.price), MAX(ph.price)
+                FROM price_history ph
+                JOIN products p ON ph.product_id = p.id
+                WHERE p.url = ?
+            ''', (url,))
+            stats = cursor.fetchone()
+            if stats and stats[0] is not None:
+                return {"min": stats[0], "max": stats[1]}
+            return None
+    except sqlite3.Error as e:
+        logger.error("Failed to fetch price stats for %s: %s", url, e)
+        return None
