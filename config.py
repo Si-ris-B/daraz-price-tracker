@@ -2,11 +2,7 @@
 Configuration settings for the Daraz Price Tracker.
 """
 import logging
-import os  # <-- ADD THIS IMPORT
-
-# --- Environment Detection ---
-# This flag will be True if the script is running in Termux, otherwise False.
-IS_TERMUX = 'TERMUX_VERSION' in os.environ
+import os
 
 # --- File Paths ---
 DATABASE_PATH = "price_tracker.db"

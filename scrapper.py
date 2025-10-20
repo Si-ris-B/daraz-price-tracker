@@ -1,85 +1,55 @@
 """
-Universal Daraz.np scraper using Selenium.
-- Automatically uses Chromium when run in Termux (Android).
-- Automatically uses Firefox when run on other systems (e.g., Linux Desktop).
-- ENHANCED: Increased timeouts and uses faster page load strategy.
+Daraz.np scraper using Selenium with Firefox.
+This simplified, robust version works universally on any standard Linux
+environment (Desktop, or Proot-Distro on Termux) where Firefox is installed.
 """
 import logging
 import re
 import time
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, List, Optional, Tuple
 
 from bs4 import BeautifulSoup
 from selenium import webdriver
+from selenium.webdriver.firefox.options import Options as FirefoxOptions
+from selenium.webdriver.firefox.service import Service as FirefoxService
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.wait import WebDriverWait
+from webdriver_manager.firefox import GeckoDriverManager
 
-from config import HEADERS, IS_TERMUX
-
-if IS_TERMUX:
-    from selenium.webdriver.chrome.options import Options as ChromeOptions
-    from selenium.webdriver.chrome.service import Service as ChromeService
-    from webdriver_manager.chrome import ChromeDriverManager
-else:
-    from selenium.webdriver.firefox.options import Options as FirefoxOptions
-    from selenium.webdriver.firefox.service import Service as FirefoxService
-    from webdriver_manager.firefox import GeckoDriverManager
+from config import HEADERS
 
 logger = logging.getLogger(__name__)
 
 # --- Configuration ---
 MAX_RETRIES = 3
 BACKOFF_FACTOR = 1.5
-# FIX 1: Increased page load timeout from 30 to 60 seconds
-PAGE_LOAD_TIMEOUT = 60
+PAGE_LOAD_TIMEOUT = 60  # Increased for slow connections/pages
 WAIT_TIMEOUT = 20
 POLITE_DELAY_S = 2
 
-_DRIVER: Optional[Union[webdriver.Chrome, webdriver.Firefox]] = None
+_DRIVER: Optional[webdriver.Firefox] = None
 
-def get_driver() -> Union[webdriver.Chrome, webdriver.Firefox]:
+def get_driver() -> webdriver.Firefox:
     global _DRIVER
     if _DRIVER is not None:
         return _DRIVER
 
-    if IS_TERMUX:
-        logger.info("Termux environment detected. Initializing Chromium driver...")
-        opts = ChromeOptions()
-        opts.add_argument("--headless=new")
-        opts.add_argument("--no-sandbox")
-        opts.add_argument("--disable-dev-shm-usage")
-        opts.add_argument("--disable-gpu")
-        opts.add_argument("--blink-settings=imagesEnabled=false") # Disables images
-        opts.add_argument(f"user-agent={HEADERS['User-Agent']}")
-        # FIX 2: Use faster page load strategy for Chrome
-        opts.page_load_strategy = 'eager'
-        opts.add_experimental_option("excludeSwitches", ["enable-logging"])
-        try:
-            svc = ChromeService(ChromeDriverManager().install())
-            _DRIVER = webdriver.Chrome(service=svc, options=opts)
-            logger.info("Chromium driver initialized successfully.")
-        except Exception as e:
-            logger.critical("Failed to initialize Chromium driver: %s", e)
-            logger.critical("In Termux, please ensure you have run 'pkg install chromium'.")
-            raise
-    else:
-        logger.info("Desktop environment detected. Initializing Firefox driver...")
-        opts = FirefoxOptions()
-        opts.add_argument("--headless")
-        opts.set_preference("general.useragent.override", HEADERS['User-Agent'])
-        # FIX 3: Disable images in Firefox for faster loading
-        opts.set_preference("permissions.default.image", 2)
-        # FIX 2: Use faster page load strategy for Firefox
-        opts.page_load_strategy = 'eager'
-        try:
-            svc = FirefoxService(GeckoDriverManager().install())
-            _DRIVER = webdriver.Firefox(service=svc, options=opts)
-            logger.info("Firefox driver initialized successfully.")
-        except Exception as e:
-            logger.critical("Failed to initialize Firefox driver: %s", e)
-            logger.critical("On Debian/Ubuntu, ensure you have run 'sudo apt install firefox-esr'.")
-            raise
+    logger.info("Initializing Selenium Firefox driver...")
+    opts = FirefoxOptions()
+    opts.add_argument("--headless")
+    opts.set_preference("general.useragent.override", HEADERS['User-Agent'])
+    opts.set_preference("permissions.default.image", 2)  # Disable images for speed
+    opts.page_load_strategy = 'eager'  # Faster page load strategy
+
+    try:
+        svc = FirefoxService(GeckoDriverManager().install())
+        _DRIVER = webdriver.Firefox(service=svc, options=opts)
+        logger.info("Firefox driver initialized successfully.")
+    except Exception as e:
+        logger.critical("Failed to initialize Firefox driver: %s", e)
+        logger.critical("Please ensure Firefox is installed. On Debian/Ubuntu: 'sudo apt install firefox-esr'.")
+        raise
 
     _DRIVER.set_page_load_timeout(PAGE_LOAD_TIMEOUT)
     return _DRIVER
@@ -92,10 +62,7 @@ def close_driver():
         _DRIVER.quit()
         _DRIVER = None
 
-# ============================================================================
-# The rest of the file remains EXACTLY THE SAME.
-# The scraping logic below is browser-agnostic.
-# ============================================================================
+# --- The rest of the file is browser-agnostic and remains the same. ---
 
 def _extract_price(soup: BeautifulSoup) -> Optional[float]:
     selectors = ["span.pdp-price", ".pdp-price span", "div.pdp-product-price span", "[data-testid='pdp-price']"]
