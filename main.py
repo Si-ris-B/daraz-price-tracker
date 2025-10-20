@@ -17,7 +17,7 @@ import schedule
 from config import LOGGING_CONFIG, PRODUCTS_FILE
 from database import init_database, update_product_price, get_all_products_with_history
 from reporting import generate_reports
-from .scrapper import scrape_all_products, close_driver
+from scrapper import scrape_all_products, close_driver
 
 # --- Setup Logging ---
 logging.config.dictConfig(LOGGING_CONFIG)
